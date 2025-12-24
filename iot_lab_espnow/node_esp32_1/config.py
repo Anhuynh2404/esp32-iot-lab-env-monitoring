@@ -1,0 +1,18 @@
+import binascii
+
+WIFI_SSID = "Annn"
+WIFI_PASSWORD = "12345678"
+
+NODE_ID = "node02"   
+
+SEND_PERIOD_MS = 5000     
+NODE_SLOT_MS   = 2500     
+SLOT_JITTER_MS = 80      
+
+GATEWAY_MAC_HEX = "a4cf1287ca40"
+GATEWAY_MAC = binascii.unhexlify(GATEWAY_MAC_HEX)
+
+DHT11_PIN = 17  
+
+LED_GREEN_PIN = 2
+LED_RED_PIN   = 4

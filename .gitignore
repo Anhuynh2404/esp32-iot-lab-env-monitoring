@@ -1,0 +1,81 @@
+# =========================
+# Python
+# =========================
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.log
+
+# Virtual environment
+.venv/
+venv/
+env/
+ENV/
+
+# =========================
+# Environment & Secrets
+# =========================
+.env
+.env.*
+config_secrets.py
+secrets.py
+
+# =========================
+# MicroPython / ESP32
+# =========================
+*.mpy
+boot.py.old
+main.py.old
+
+# mpremote / ampy temp
+.mpy-cross/
+ampy/
+mpremote/
+
+# =========================
+# PlatformIO / Arduino
+# =========================
+.pio/
+.pioenvs/
+.piolibdeps/
+.pio/build/
+
+# Arduino IDE
+*.ino.bin
+*.elf
+*.map
+
+# =========================
+# Node-RED
+# =========================
+node_modules/
+flows_*.backup
+flows_*.json.backup
+
+# =========================
+# OS / Editor
+# =========================
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*.bak
+
+# VS Code
+.vscode/
+*.code-workspace
+
+# =========================
+# Logs / Runtime
+# =========================
+logs/
+*.sqlite
+*.db
+*.db-journal
+
+# =========================
+# Build / Export
+# =========================
+dist/
+build/

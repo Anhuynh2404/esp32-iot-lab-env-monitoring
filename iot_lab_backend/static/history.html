@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>IoT Lab - Dashboard</title>
+  <style>
+    :root{
+      --bg:#0b1220; --card:#111a2e; --line:#223055; --muted:#9ca3af; --txt:#e5e7eb;
+      --blue:#2563eb; --green:#22c55e; --yellow:#f59e0b; --red:#ef4444; --purple:#a855f7;
+    }
+    body{font-family:system-ui,Arial;margin:16px;background:var(--bg);color:var(--txt)}
+    h2{margin:0 0 10px}
+    .topbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+    .pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;border:1px solid var(--line)}
+    .muted{color:var(--muted)}
+    .btn{background:var(--blue);color:white;border:none;border-radius:10px;padding:8px 12px;cursor:pointer}
+    .btn2{background:transparent;color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer}
+    .btn3{background:transparent;color:var(--muted);border:1px dashed var(--line);border-radius:10px;padding:8px 12px;cursor:pointer}
+    .row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+    .card h3{margin:0 0 10px;font-size:16px}
+    .grid3{display:grid;grid-template-columns:repeat(3, minmax(220px, 1fr));gap:12px}
+    @media(max-width:1100px){ .grid3{grid-template-columns:1fr} }
+    .kvgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+    .kv{display:flex;justify-content:space-between;border:1px solid var(--line);border-radius:10px;padding:6px 8px}
+    .tabs{display:flex;gap:8px;flex-wrap:wrap}
+    .tab{padding:8px 12px;border-radius:999px;border:1px solid var(--line);cursor:pointer;color:var(--muted)}
+    .tab.active{background:#0f1b33;color:var(--txt);border-color:#2d3f71}
+    .panel{display:none}
+    .panel.active{display:block}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:8px;border-bottom:1px solid var(--line);font-size:14px;white-space:nowrap}
+    th{color:var(--muted);text-align:left;position:sticky;top:0;background:var(--card)}
+    .scroll{max-height:560px;overflow:auto;border:1px solid var(--line);border-radius:12px}
+    select,input{background:var(--bg);color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:8px}
+    .tag{display:inline-block;padding:2px 8px;border-radius:999px;border:1px solid var(--line);font-weight:600}
+    .ok{color:#86efac;border-color:#14532d}
+    .warn{color:#fde68a;border-color:#713f12}
+    .bad{color:#fca5a5;border-color:#7f1d1d}
+    .risk-vl{color:#86efac;border-color:#14532d}
+    .risk-l{color:#bbf7d0;border-color:#166534}
+    .risk-m{color:#fde68a;border-color:#713f12}
+    .risk-h{color:#fdba74;border-color:#7c2d12}
+    .risk-vh{color:#fca5a5;border-color:#7f1d1d}
+    .mono{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace}
+  </style>
+</head>
+<body>
+
+  <div class="topbar">
+    <div>
+      <h2>IoT Lab Dashboard</h2>
+      <div class="muted mono" id="apiInfo">API: --</div>
+    </div>
+
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+      <span class="pill"><span class="muted">Status</span> <b id="healthTxt">--</b></span>
+      <span class="pill"><span class="muted">Auto</span> <b id="autoTxt">ON</b></span>
+      <button class="btn2" id="btnToggleAuto">Pause</button>
+      <button class="btn" onclick="loadAll()">Refresh</button>
+    </div>
+  </div>
+
+  <div class="tabs" style="margin-bottom:12px;">
+    <div class="tab active" data-tab="dash">Dashboard</div>
+    <div class="tab" data-tab="history">History</div>
+    <div class="tab" data-tab="risk">Risk</div>
+  </div>
+
+  <!-- ================= Dashboard ================= -->
+  <div class="panel active" id="panel-dash">
+    <div class="row">
+      <div class="card" style="flex:2;min-width:320px;">
+        <h3>Latest (per node)</h3>
+        <div class="muted" id="lastFetch">Updated: --</div>
+        <div id="latestBox" class="muted" style="margin-top:10px;">Loading...</div>
+      </div>
+
+      <div class="card" style="flex:1;min-width:320px;">
+        <h3>Alerts (recent)</h3>
+        <div class="muted">Risk events mới nhất</div>
+        <div id="riskTop" style="margin-top:10px;">--</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= History ================= -->
+  <div class="panel" id="panel-history">
+    <div class="card">
+      <h3>Sensor History</h3>
+
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;">
+        <label class="muted">Node:</label>
+        <select id="nodeSel"><option value="">(all)</option></select>
+
+        <label class="muted">Limit:</label>
+        <input id="limitInp" type="number" value="200" min="1" max="2000" style="width:110px"/>
+
+        <label class="muted">Last:</label>
+        <select id="lastMinSel">
+          <option value="0">(all)</option>
+          <option value="5">5 min</option>
+          <option value="15">15 min</option>
+          <option value="30">30 min</option>
+          <option value="60">60 min</option>
+        </select>
+
+        <button class="btn2" onclick="loadHistory()">Apply</button>
+        <button class="btn3" onclick="exportTableCSV('sensor_history.csv', 'tb')">Export CSV</button>
+      </div>
+
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>time</th><th>node</th><th>temp</th><th>hum</th><th>lux</th><th>pres</th><th>eco2</th><th>tvoc</th><th>status</th>
+            </tr>
+          </thead>
+          <tbody id="tb"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= Risk ================= -->
+  <div class="panel" id="panel-risk">
+    <div class="card">
+      <h3>Fuzzy Risk History</h3>
+
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;">
+        <label class="muted">Station:</label>
+        <input id="stationInp" value="lab/room1" style="width:160px" />
+
+        <label class="muted">Limit:</label>
+        <input id="riskLimitInp" type="number" value="200" min="1" max="2000" style="width:110px"/>
+
+        <button class="btn2" onclick="loadRisk()">Apply</button>
+        <button class="btn3" onclick="exportTableCSV('risk_history.csv', 'tbRisk')">Export CSV</button>
+      </div>
+
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>time</th><th>station</th><th>level</th><th>score</th><th>fire</th><th>gas</th><th>env</th><th>sensor_fail</th>
+              <th>temp_avg</th><th>hum</th><th>lux</th><th>pres</th><th>eco2</th><th>tvoc</th>
+            </tr>
+          </thead>
+          <tbody id="tbRisk"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+<script>
+/** =========================
+ *  CONFIG
+ *  =========================
+ *  Nếu bạn mở trang từ Flask: API = location.origin là OK.
+ *  Nếu bạn mở từ Node-RED (1880) hoặc file:// thì hãy set cứng:
+ *  const API = "http://127.0.0.1:5000";
+ */
+const API = location.origin;
+
+let AUTO = true;
+let timerLatest = null;
+let timerRisk = null;
+
+document.getElementById("apiInfo").textContent = "API: " + API;
+
+function fmtNum(v, decimals=1){
+  if (v === null || v === undefined) return "--";
+  const n = Number(v);
+  if (Number.isNaN(n)) return "--";
+  return n.toFixed(decimals);
+}
+function fmtInt(v){
+  if (v === null || v === undefined) return "--";
+  const n = Number(v);
+  if (Number.isNaN(n)) return "--";
+  return String(Math.trunc(n));
+}
+function tsToStr(ts){
+  try{
+    const d = new Date(Number(ts) * 1000);
+    return d.toLocaleString();
+  }catch{ return String(ts); }
+}
+function statusPill(st){
+  st = (st || "OK").toUpperCase();
+  let cls = "ok";
+  if (st.includes("ERROR") || st.includes("FAIL")) cls = "bad";
+  else if (st.includes("NOT") || st.includes("WARN")) cls = "warn";
+  return `<span class="tag ${cls}">${st}</span>`;
+}
+function riskPill(level){
+  level = (level || "LOW").toUpperCase();
+  const map = {
+    "VERY_LOW":"risk-vl",
+    "LOW":"risk-l",
+    "MEDIUM":"risk-m",
+    "HIGH":"risk-h",
+    "VERY_HIGH":"risk-vh"
+  };
+  const cls = map[level] || "risk-l";
+  return `<span class="tag ${cls}">${level}</span>`;
+}
+function isOffline(receivedAt, thresholdSec=15){
+  if (!receivedAt) return false;
+  const age = Math.floor(Date.now()/1000) - Number(receivedAt);
+  return age > thresholdSec;
+}
+
+/** =========================
+ *  Tabs
+ *  ========================= */
+document.querySelectorAll(".tab").forEach(t=>{
+  t.addEventListener("click", ()=>{
+    document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));
+    document.querySelectorAll(".panel").forEach(p=>p.classList.remove("active"));
+    t.classList.add("active");
+    document.getElementById("panel-" + t.dataset.tab).classList.add("active");
+  });
+});
+
+/** =========================
+ *  Auto refresh toggle
+ *  ========================= */
+document.getElementById("btnToggleAuto").addEventListener("click", ()=>{
+  AUTO = !AUTO;
+  document.getElementById("autoTxt").textContent = AUTO ? "ON" : "OFF";
+  document.getElementById("btnToggleAuto").textContent = AUTO ? "Pause" : "Resume";
+  if (AUTO) startAuto(); else stopAuto();
+});
+
+function stopAuto(){
+  if (timerLatest) clearInterval(timerLatest);
+  if (timerRisk) clearInterval(timerRisk);
+  timerLatest = null; timerRisk = null;
+}
+function startAuto(){
+  stopAuto();
+  timerLatest = setInterval(loadLatest, 2000);
+  timerRisk = setInterval(loadRiskTop, 3000);
+}
+
+/** =========================
+ *  API calls
+ *  ========================= */
+async function loadHealth(){
+  try{
+    const r = await fetch(`${API}/api/health`);
+    const j = await r.json();
+    document.getElementById("healthTxt").textContent = j.ok ? "OK" : "ERROR";
+  }catch{
+    document.getElementById("healthTxt").textContent = "OFFLINE";
+  }
+}
+
+async function loadNodes(){
+  const r = await fetch(`${API}/api/nodes`);
+  const j = await r.json();
+  const sel = document.getElementById("nodeSel");
+  const exist = new Set([...sel.options].map(o => o.value));
+  (j.nodes || []).forEach(n=>{
+    if(!exist.has(n.node_id)){
+      const opt = document.createElement("option");
+      opt.value = n.node_id;
+      opt.textContent = n.node_id;
+      sel.appendChild(opt);
+    }
+  });
+}
+
+async function loadLatest(){
+  const r = await fetch(`${API}/api/latest`);
+  const j = await r.json();
+  const box = document.getElementById("latestBox");
+  const t = document.getElementById("lastFetch");
+  t.textContent = "Updated: " + new Date().toLocaleTimeString();
+
+  if(!j.ok){ box.textContent = "Error"; return; }
+
+  const items = j.items || [];
+  if(items.length === 0){ box.textContent = "No data"; return; }
+
+  box.innerHTML = items.map(x => {
+    const off = isOffline(x.received_at, 15);
+    const headerTag = off ? `<span class="tag bad">OFFLINE</span>` : statusPill(x.status);
+
+    return `
+      <div style="border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div><b>${x.node_id}</b> <span class="muted">(${tsToStr(x.ts)})</span></div>
+          <div>${headerTag}</div>
+        </div>
+        <div class="kvgrid">
+          <div class="kv"><span class="muted">Temp</span><span>${fmtNum(x.temp,1)} C</span></div>
+          <div class="kv"><span class="muted">Hum</span><span>${fmtInt(x.hum)} %</span></div>
+          <div class="kv"><span class="muted">Lux</span><span>${fmtInt(x.lux)} lx</span></div>
+          <div class="kv"><span class="muted">Pres</span><span>${fmtInt(x.pressure)} hPa</span></div>
+          <div class="kv"><span class="muted">eCO2</span><span>${fmtInt(x.eco2)} ppm</span></div>
+          <div class="kv"><span class="muted">TVOC</span><span>${fmtInt(x.tvoc)} ppb</span></div>
+        </div>
+        <div class="muted" style="margin-top:8px;">received_at: ${x.received_at ? tsToStr(x.received_at) : "--"}</div>
+      </div>
+    `;
+  }).join("");
+}
+
+async function loadHistory(){
+  const nodeId = document.getElementById("nodeSel").value;
+  const limit = document.getElementById("limitInp").value || "200";
+  const lastMin = Number(document.getElementById("lastMinSel").value || 0);
+
+  const url = nodeId
+    ? `${API}/api/history?node_id=${encodeURIComponent(nodeId)}&limit=${encodeURIComponent(limit)}`
+    : `${API}/api/history?limit=${encodeURIComponent(limit)}`;
+
+  const r = await fetch(url);
+  const j = await r.json();
+  const tb = document.getElementById("tb");
+  tb.innerHTML = "";
+
+  const now = Math.floor(Date.now()/1000);
+  const items = (j.items || []).filter(x=>{
+    if (!lastMin) return true;
+    return (now - Number(x.ts)) <= lastMin*60;
+  });
+
+  items.forEach(x=>{
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${tsToStr(x.ts)}</td>
+      <td><b>${x.node_id}</b></td>
+      <td>${fmtNum(x.temp,1)}</td>
+      <td>${fmtInt(x.hum)}</td>
+      <td>${fmtInt(x.lux)}</td>
+      <td>${fmtInt(x.pressure)}</td>
+      <td>${fmtInt(x.eco2)}</td>
+      <td>${fmtInt(x.tvoc)}</td>
+      <td>${statusPill(x.status)}</td>
+    `;
+    tb.appendChild(tr);
+  });
+}
+
+async function loadRisk(){
+  const station = document.getElementById("stationInp").value || "lab/room1";
+  const limit = document.getElementById("riskLimitInp").value || "200";
+  const url = `${API}/api/risk_history?station_id=${encodeURIComponent(station)}&limit=${encodeURIComponent(limit)}`;
+
+  const r = await fetch(url);
+  const j = await r.json();
+  const tb = document.getElementById("tbRisk");
+  tb.innerHTML = "";
+
+  (j.items || []).forEach(x=>{
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${tsToStr(x.ts)}</td>
+      <td class="mono">${x.station_id}</td>
+      <td>${riskPill(x.risk_level)}</td>
+      <td><b>${fmtInt(x.risk_score)}</b></td>
+      <td>${fmtInt(x.fire_score)}</td>
+      <td>${fmtInt(x.gas_score)}</td>
+      <td>${fmtInt(x.env_score)}</td>
+      <td>${x.sensor_fail ? `<span class="tag bad">YES</span>` : `<span class="tag ok">NO</span>`}</td>
+      <td>${fmtNum(x.temp_avg,1)}</td>
+      <td>${fmtInt(x.hum)}</td>
+      <td>${fmtInt(x.lux)}</td>
+      <td>${fmtInt(x.pressure)}</td>
+      <td>${fmtInt(x.eco2)}</td>
+      <td>${fmtInt(x.tvoc)}</td>
+    `;
+    tb.appendChild(tr);
+  });
+}
+
+async function loadRiskTop(){
+  // hiển thị 6 event fuzzy mới nhất
+  const station = "lab/room1";
+  const url = `${API}/api/risk_history?station_id=${encodeURIComponent(station)}&limit=6`;
+  try{
+    const r = await fetch(url);
+    const j = await r.json();
+    const box = document.getElementById("riskTop");
+    if(!j.ok){ box.textContent = "Error"; return; }
+    const items = j.items || [];
+    if(items.length === 0){ box.textContent = "No fuzzy risk events"; return; }
+
+    box.innerHTML = items.map(x => `
+      <div style="border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div class="mono">${tsToStr(x.ts)}</div>
+          <div>${riskPill(x.risk_level)} <span class="pill"><span class="muted">score</span> <b>${fmtInt(x.risk_score)}</b></span></div>
+        </div>
+        <div class="muted" style="margin-top:6px;">
+          Tavg:${fmtNum(x.temp_avg,1)}C | H:${fmtInt(x.hum)}% | CO2:${fmtInt(x.eco2)} | TVOC:${fmtInt(x.tvoc)}
+        </div>
+      </div>
+    `).join("");
+  }catch(e){
+    document.getElementById("riskTop").textContent = "Cannot load risk events";
+  }
+}
+
+/** =========================
+ *  Export CSV
+ *  ========================= */
+function exportTableCSV(filename, tbodyId){
+  const tbody = document.getElementById(tbodyId);
+  if(!tbody) return;
+
+  const table = tbody.closest("table");
+  const rows = [...table.querySelectorAll("tr")].map(tr => [...tr.children].map(td => td.innerText));
+  const header = [...table.querySelectorAll("thead th")].map(th => th.innerText);
+  const all = [header, ...rows];
+
+  const csv = all.map(r => r.map(cell => `"${String(cell).replaceAll('"','""')}"`).join(",")).join("\n");
+  const blob = new Blob([csv], {type:"text/csv;charset=utf-8;"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/** =========================
+ *  Boot
+ *  ========================= */
+async function loadAll(){
+  await loadHealth();
+  await loadNodes();
+  await loadLatest();
+  await loadHistory();
+  await loadRiskTop();
+}
+loadAll();
+startAuto();
+</script>
+</body>
+</html>
